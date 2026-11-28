@@ -1,0 +1,40 @@
+{
+  "defaults": {
+    "out": "runs/tb_5min",
+    "rule": "5min",
+    "horizon": "4h",
+    "window": "24h",
+    "assets": "abcde",
+    "years": null,
+    "train_start": "1906",
+    "data_dir": null,
+    "x_grid": [0.001, 0.025, 0.0005],
+    "xgb_trees": 2000,
+    "d_model": 64,
+    "layers": 2,
+    "heads": 4,
+    "d_ff": null,
+    "dropout": 0.1,
+    "weight_decay": 0.01,
+    "lr": 0.0003,
+    "batch_size": 1024,
+    "epochs": 20,
+    "patience": 5,
+    "max_train_rows": null,
+    "val_every": 1
+  },
+  "runs": {
+    "long": {},
+    "long-1min": {"out": "runs/tb_1min", "rule": "1min", "batch_size": 512},
+
+    "base": {"window": "5h"},
+    "big": {"window": "5h", "d_model": 128, "layers": 3, "heads": 8, "dropout": 0.2},
+    "big-long": {"d_model": 128, "layers": 3, "heads": 8, "dropout": 0.2},
+    "reg": {"window": "5h", "dropout": 0.2, "weight_decay": 0.05},
+
+    "quick": {
+      "out": "runs/quick", "window": "5h", "assets": "ab", "years": [1909, 1910, 1911, 1912], "train_start": "1909",
+      "x_grid": [0.002, 0.016, 0.002], "xgb_trees": 50, "epochs": 2, "max_train_rows": 20000, "val_every": 20
+    }
+  }
+}

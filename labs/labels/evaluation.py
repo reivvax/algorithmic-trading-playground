@@ -52,27 +52,37 @@ def barrier_positions(proba, classes, threshold):
     return np.where(edge > threshold, 1, np.where(edge < -threshold, -1, 0))
 
 
-def barrier_pnl(rows, proba, classes, threshold, horizon_bars):
+def barrier_trade_returns(rows, proba, classes, threshold, cost=0.0):
+    """Position (+1/-1/0) and net log return of each row's trade; `cost` (bps per round trip) is paid by every
+    trade taken."""
+    position = barrier_positions(proba, classes, threshold)
+    net = position * rows['trade_return'].to_numpy() - (position != 0) * cost / 1e4
+    return position, net
+
+
+def barrier_pnl(rows, proba, classes, threshold, horizon_bars, cost=0.0):
     """PnL per timestamp. A trade opens at every bar (it overlaps the next horizon_bars), so each is sized
     1 / horizon_bars; booked at entry, averaged over assets."""
-    position = barrier_positions(proba, classes, threshold)
-    trade = pd.Series(position * rows['trade_return'].to_numpy() / horizon_bars, index=rows.index)
+    position, net = barrier_trade_returns(rows, proba, classes, threshold, cost)
+    trade = pd.Series(net / horizon_bars, index=rows.index)
     return trade.groupby(level='timestamp').mean(), position
 
 
-def barrier_pnl_scorer(threshold, horizon_bars):
+def barrier_pnl_scorer(threshold, horizon_bars, cost=0.0):
     """Sharpe is computed on daily PnL (annualized with 365): per-bar PnL of overlapping trades is strongly
-    autocorrelated, and scaling it by sqrt(bars per year) would overstate Sharpe by ~sqrt(horizon_bars)."""
+    autocorrelated, and scaling it by sqrt(bars per year) would overstate Sharpe by ~sqrt(horizon_bars).
+    mean_trade_bps: average net return of a trade taken, in basis points (after `cost`)."""
     def scorer(rows, proba, classes):
-        pnl, position = barrier_pnl(rows, proba, classes, threshold, horizon_bars)
+        pnl, position = barrier_pnl(rows, proba, classes, threshold, horizon_bars, cost)
+        _, net = barrier_trade_returns(rows, proba, classes, threshold, cost)
         daily = pnl.resample('1D').sum()
         traded = position != 0
-        trade_ret = position[traded] * rows['trade_return'].to_numpy()[traded]
         return {
             'total_logret': pnl.sum(),
             'sharpe': get_sharpe(daily, 365) if daily.std() > 0 else np.nan,
             'min_pnl': get_min_pnl(pnl),
             'in_market': traded.mean(),
-            'hit_rate': (trade_ret > 0).mean() if traded.any() else np.nan,
+            'hit_rate': (net[traded] > 0).mean() if traded.any() else np.nan,
+            'mean_trade_bps': net[traded].mean() * 1e4 if traded.any() else np.nan,
         }
     return scorer

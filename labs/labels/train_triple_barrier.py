@@ -1,11 +1,14 @@
 """Triple-barrier labels, XGBoost vs transformer: training. Scoring is in evaluate_triple_barrier.py.
 
-    uv run python train_triple_barrier.py --out runs/tb_5min            # full run (remote, GPU)
-    uv run python train_triple_barrier.py --out runs/quick --quick      # small CPU check, same as the notebook
+    uv run python train_triple_barrier.py long             # a run from config.json (remote, GPU)
+    uv run python train_triple_barrier.py quick            # small CPU check, same as the notebook
 
-Every expensive stage is cached in --out, so re-running after a kill skips finished work:
+All settings come from config.json: "defaults" plus the overrides of the named run. Paths in it ("out",
+"data_dir") are relative to the config file.
+
+Every expensive stage is cached in "out", so re-running after a kill skips finished work:
 labeling_params.json + fit_diagnostics.csv, labels.pkl, xgb.json, transformer_<config>/last.pt (resumed) and best.pt.
-Different transformer configs can share one --out: labels and the XGBoost model are reused.
+Runs with the same data settings can share one "out": labels and the XGBoost model are reused.
 
 For evaluation it writes: dataset.json (rule, horizon), rows.pkl (period, label, trade_return of every row) and
 predictions/<model>.pkl (class probabilities on the val and test rows; one file for xgb, one per transformer config).
@@ -23,38 +26,23 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import torch  # noqa: E402
 
-from data_loader import ASSETS, DATA_DIR, load_all  # noqa: E402
+from data_loader import load_all  # noqa: E402
 from features import PERIODS, build_dataset  # noqa: E402
 from labeling import TripleBarrier, to_class_index  # noqa: E402
 from models import BarTransformer, WindowDataset, scale_features  # noqa: E402
+from run_config import DEFAULT_CONFIG, load_run  # noqa: E402
 from training import fit_transformer, fit_xgb, get_device, predict_transformer  # noqa: E402
-
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--out', required=True, type=Path)
-    p.add_argument('--rule', default='5min')
-    p.add_argument('--horizon', default='4h')
-    p.add_argument('--window', default='5h', help='transformer history, converted to bars')
-    p.add_argument('--data-dir', type=Path, default=DATA_DIR)
-    p.add_argument('--epochs', type=int, default=20)
-    p.add_argument('--batch-size', type=int, default=1024)
-    p.add_argument('--lr', type=float, default=3e-4)
-    p.add_argument('--layers', type=int, default=2)
-    p.add_argument('--d-model', type=int, default=64)
-    p.add_argument('--heads', type=int, default=4)
-    p.add_argument('--d-ff', type=int, default=None, help='feed-forward width (default 2 * d_model)')
-    p.add_argument('--dropout', type=float, default=0.1)
-    p.add_argument('--weight-decay', type=float, default=0.01)
-    p.add_argument('--patience', type=int, default=3)
-    p.add_argument('--xgb-trees', type=int, default=2000)
-    p.add_argument('--max-train-rows', type=int, default=None, help='random sample of training rows (transformer)')
-    p.add_argument('--quick', action='store_true', help='2 assets, 1909-1912, tiny models: a CPU smoke test')
+    p.add_argument('run', help='run name in the config')
+    p.add_argument('--config', type=Path, default=DEFAULT_CONFIG)
     return p.parse_args()
 
 
 def main():
-    args = parse_args()
+    cli = parse_args()
+    args = load_run(cli.config, cli.run)
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     log_file = open(out / 'log.txt', 'a')
@@ -65,21 +53,16 @@ def main():
         log_file.write(line + '\n')
         log_file.flush()
 
-    assets, years, periods = ASSETS, None, PERIODS
-    x_grid = np.round(np.arange(0.001, 0.0251, 0.0005), 4)
-    if args.quick:
-        assets, years = 'ab', [1909, 1910, 1911, 1912]
-        periods = {'train': ('1909', '1911'), 'val': PERIODS['val'], 'test': PERIODS['test']}
-        x_grid = np.round(np.arange(0.002, 0.0161, 0.002), 4)
-        args.epochs, args.xgb_trees = 2, 50
-        args.max_train_rows = args.max_train_rows or 20_000
+    periods = PERIODS | {'train': (args.train_start, PERIODS['train'][1])}
+    start, stop, step = args.x_grid
+    x_grid = np.round(np.arange(start, stop + step / 2, step), 4)
     device = get_device()
     window_bars = int(pd.Timedelta(args.window) / pd.Timedelta(args.rule))
-    log(f'args {vars(args)} | device {device} | window {window_bars} bars')
+    log(f'run {args.run}: {vars(args)} | device {device} | window {window_bars} bars')
 
     # --- data, features, labels ---------------------------------------------------------------------------
     t0 = time.time()
-    minute_all = load_all(assets, years=years, data_dir=args.data_dir)
+    minute_all = load_all(args.assets, years=args.years, data_dir=args.data_dir)
     ds = build_dataset(minute_all, args.rule, args.horizon, window_bars=window_bars, periods=periods)
     log(f"dataset: {len(ds.feature_names)} features, {ds.rows['period'].value_counts().to_dict()} ({time.time() - t0:.0f}s)")
 
@@ -133,8 +116,9 @@ def main():
     if args.max_train_rows and args.max_train_rows < len(train_ds):
         sample = np.sort(np.random.default_rng(0).choice(len(train_ds), args.max_train_rows, replace=False))
         train_ds = WindowDataset(X_all, train_ds.end[sample].cpu(), train_ds.y[sample].cpu(), window_bars)
-    if args.quick:
-        val_ds = WindowDataset(X_all, val_ds.end[::20].cpu(), val_ds.y[::20].cpu(), window_bars)
+    if args.val_every > 1:  # early-stopping validation on every n-th row (faster)
+        n = args.val_every
+        val_ds = WindowDataset(X_all, val_ds.end[::n].cpu(), val_ds.y[::n].cpu(), window_bars)
 
     # each architecture gets its own checkpoint folder, so configs can be compared in one --out (labels/xgb shared)
     tag = (f'w{window_bars}_d{args.d_model}_l{args.layers}_h{args.heads}_ff{args.d_ff or 2 * args.d_model}'

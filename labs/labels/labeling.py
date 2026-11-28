@@ -106,8 +106,8 @@ class TripleBarrier:
         table['imbalance'] = (table - 1 / 3).abs().max(axis=1)
         return {'x': float(table['imbalance'].idxmin())}, table
 
-    def scorers(self, rule, params, threshold=0.0):
-        return [barrier_pnl_scorer(threshold, self.horizon_bars(rule))]
+    def scorers(self, rule, params, threshold=0.0, cost=0.0):
+        return [barrier_pnl_scorer(threshold, self.horizon_bars(rule), cost)]
 
 
 def to_class_index(labels, classes):
