@@ -1,1 +1,10 @@
+__pycache__/
+.venv/
+.ipynb_checkpoints/
+
 resources/
+docs/
+
+# training outputs: checkpoints, cached datasets, results (regenerated on the remote)
+runs/
+*.pt
