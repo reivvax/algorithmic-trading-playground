@@ -11,3 +11,6 @@ docs/
 !**/runs/**/*.csv
 !**/runs/**/*.png
 !**/runs/**/*.txt
+# local smoke tests (make quick, scratchpad_02 notebook): never committed
+**/runs/quick/
+**/runs/notebook/
