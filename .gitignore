@@ -5,6 +5,9 @@ __pycache__/
 resources/
 docs/
 
-# training outputs: checkpoints, cached datasets, results (regenerated on the remote)
-runs/
-*.pt
+# training outputs: commit only results (csv / png / txt); skip labels, models, checkpoints
+**/runs/**
+!**/runs/**/
+!**/runs/**/*.csv
+!**/runs/**/*.png
+!**/runs/**/*.txt

@@ -1,0 +1,66 @@
+2026-11-28 14:08:10  args {'out': PosixPath('runs/quick'), 'rule': '5min', 'horizon': '4h', 'window': '5h', 'threshold': 0.0, 'data_dir': PosixPath('/home/lap005/at/labs/train'), 'epochs': 2, 'batch_size': 1024, 'lr': 0.0003, 'layers': 2, 'd_model': 64, 'heads': 4, 'd_ff': None, 'dropout': 0.1, 'weight_decay': 0.01, 'patience': 3, 'xgb_trees': 50, 'max_train_rows': 20000, 'quick': True} | device cpu | window 60 bars
+2026-11-28 14:08:12  dataset: 23 features, {'test': 210720, 'val': 209988, 'train': 134154} (2s)
+2026-11-28 14:08:13  fit labeling: {'x': 0.014} (0s)
+2026-11-28 14:08:13  labels (0s)
+2026-11-28 14:08:13  class shares:
+label      -1      0      1
+period                     
+test    0.199  0.560  0.241
+train   0.326  0.316  0.357
+val     0.150  0.678  0.172
+2026-11-28 14:08:14  xgb: best iteration 49 (1s)
+2026-11-28 14:08:15  transformer w60_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs1024: 72,643 parameters, 20,000 train windows
+2026-11-28 14:08:31  epoch 0 train_loss 1.1283 val_loss 1.1458 val_acc 0.4014 seconds 15.6000
+2026-11-28 14:08:55  epoch 1 train_loss 1.0644 val_loss 1.0851 val_acc 0.4549 seconds 24.2000
+2026-11-28 14:09:57  results val:
+             accuracy  log_loss  pred_share_-1  pred_share_0  pred_share_1  total_logret  sharpe  min_pnl  in_market  hit_rate
+class prior    0.1717    1.1257         0.0000        0.0000        1.0000        0.2068  0.6118  -0.2049        1.0    0.4956
+always up      0.1717    1.9455         0.0000        0.0000        1.0000        0.2068  0.6118  -0.2049        1.0    0.4956
+always down    0.1501    1.9905         1.0000        0.0000        0.0000       -0.2068 -0.6118  -0.4164        1.0    0.4993
+xgb            0.4593    1.0778         0.1524        0.3775        0.4701        0.2737  1.0941  -0.0225        1.0    0.4917
+transformer    0.4552    1.0852         0.1554        0.3752        0.4694        0.3211  1.3516  -0.1048        1.0    0.4884
+2026-11-28 14:09:57  results test:
+             accuracy  log_loss  pred_share_-1  pred_share_0  pred_share_1  total_logret  sharpe  min_pnl  in_market  hit_rate
+class prior    0.2408    1.1156         0.0000        0.0000        1.0000        0.5548  1.5118  -0.2369        1.0    0.4983
+always up      0.2408    1.8019         0.0000        0.0000        1.0000        0.5548  1.5118  -0.2369        1.0    0.4983
+always down    0.1995    1.8878         1.0000        0.0000        0.0000       -0.5548 -1.5118  -0.5858        1.0    0.4980
+xgb            0.4501    1.0644         0.1437        0.3460        0.5103        0.6266  2.1526  -0.2149        1.0    0.5021
+transformer    0.4542    1.0676         0.1645        0.3688        0.4667        0.3625  1.3864  -0.0591        1.0    0.4974
+2026-11-28 14:09:57  done, outputs in runs/quick
+2026-11-28 14:10:00  args {'out': PosixPath('runs/quick'), 'rule': '5min', 'horizon': '4h', 'window': '5h', 'threshold': 0.05, 'data_dir': PosixPath('/home/lap005/at/labs/train'), 'epochs': 2, 'batch_size': 1024, 'lr': 0.0003, 'layers': 2, 'd_model': 64, 'heads': 4, 'd_ff': None, 'dropout': 0.1, 'weight_decay': 0.01, 'patience': 5, 'xgb_trees': 50, 'max_train_rows': 20000, 'quick': True} | device cpu | window 60 bars
+2026-11-28 14:10:03  dataset: 23 features, {'test': 210720, 'val': 209988, 'train': 134154} (2s)
+2026-11-28 14:10:03  class shares:
+label      -1      0      1
+period                     
+test    0.199  0.560  0.241
+train   0.326  0.316  0.357
+val     0.150  0.678  0.172
+2026-11-28 14:10:03  xgb: best iteration 49 (0s)
+2026-11-28 14:10:04  transformer w60_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs1024: 72,643 parameters, 20,000 train windows
+2026-11-28 14:10:05  resumed from runs/quick/transformer_w60_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs1024/last.pt: epoch 2, step 0
+2026-11-28 14:11:48  results val:
+             accuracy  log_loss  pred_share_-1  pred_share_0  pred_share_1  total_logret  sharpe  min_pnl  in_market  hit_rate
+class prior    0.1717    1.1257         0.0000        0.0000        1.0000        0.0000     NaN   0.0000     0.0000       NaN
+always up      0.1717    1.9455         0.0000        0.0000        1.0000        0.2068  0.6118  -0.2049     1.0000    0.4956
+always down    0.1501    1.9905         1.0000        0.0000        0.0000       -0.2068 -0.6118  -0.4164     1.0000    0.4993
+xgb            0.4593    1.0778         0.1524        0.3775        0.4701        0.0399  0.2588  -0.0401     0.3636    0.4727
+transformer    0.4552    1.0852         0.1554        0.3752        0.4694        0.2885  1.5949  -0.0847     0.5053    0.4880
+2026-11-28 14:11:48  results test:
+             accuracy  log_loss  pred_share_-1  pred_share_0  pred_share_1  total_logret  sharpe  min_pnl  in_market  hit_rate
+class prior    0.2408    1.1156         0.0000        0.0000        1.0000        0.0000     NaN   0.0000     0.0000       NaN
+always up      0.2408    1.8019         0.0000        0.0000        1.0000        0.5548  1.5118  -0.2369     1.0000    0.4983
+always down    0.1995    1.8878         1.0000        0.0000        0.0000       -0.5548 -1.5118  -0.5858     1.0000    0.4980
+xgb            0.4501    1.0644         0.1437        0.3460        0.5103        0.2265  1.2999  -0.1044     0.3674    0.4974
+transformer    0.4542    1.0676         0.1645        0.3688        0.4667        0.4210  2.0784  -0.0344     0.5202    0.5023
+2026-11-28 14:11:49  done, outputs in runs/quick
+2026-11-28 14:11:52  args {'out': PosixPath('runs/quick'), 'rule': '5min', 'horizon': '4h', 'window': '5h', 'threshold': 0.1, 'data_dir': PosixPath('/home/lap005/at/labs/train'), 'epochs': 2, 'batch_size': 1024, 'lr': 0.0003, 'layers': 2, 'd_model': 64, 'heads': 4, 'd_ff': None, 'dropout': 0.1, 'weight_decay': 0.01, 'patience': 5, 'xgb_trees': 50, 'max_train_rows': 20000, 'quick': True} | device cpu | window 60 bars
+2026-11-28 14:11:54  dataset: 23 features, {'test': 210720, 'val': 209988, 'train': 134154} (3s)
+2026-11-28 14:11:54  class shares:
+label      -1      0      1
+period                     
+test    0.199  0.560  0.241
+train   0.326  0.316  0.357
+val     0.150  0.678  0.172
+2026-11-28 14:11:55  xgb: best iteration 49 (0s)
+2026-11-28 14:11:55  transformer w60_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs1024: 72,643 parameters, 20,000 train windows
+2026-11-28 14:11:56  resumed from runs/quick/transformer_w60_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs1024/last.pt: epoch 2, step 0

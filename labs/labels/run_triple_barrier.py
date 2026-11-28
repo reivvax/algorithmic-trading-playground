@@ -4,8 +4,9 @@
     uv run python run_triple_barrier.py --out runs/quick --quick      # small CPU check, same as the notebook
 
 Every expensive stage is cached in --out, so re-running after a kill skips finished work:
-labeling_params.json + fit_diagnostics.csv, labels.pkl, xgb.json, transformer/last.pt (resumed) and best.pt.
-Outputs: results_val.csv, results_test.csv, pnl.png, log.txt.
+labeling_params.json + fit_diagnostics.csv, labels.pkl, xgb.json, transformer_<config>/last.pt (resumed) and best.pt.
+Outputs: results_<config>_t<threshold>_{val,test}.csv, pnl_<config>_t<threshold>.png, log.txt.
+Different transformer configs can share one --out: labels and the XGBoost model are reused.
 """
 
 import argparse
@@ -45,6 +46,10 @@ def parse_args():
     p.add_argument('--lr', type=float, default=3e-4)
     p.add_argument('--layers', type=int, default=2)
     p.add_argument('--d-model', type=int, default=64)
+    p.add_argument('--heads', type=int, default=4)
+    p.add_argument('--d-ff', type=int, default=None, help='feed-forward width (default 2 * d_model)')
+    p.add_argument('--dropout', type=float, default=0.1)
+    p.add_argument('--weight-decay', type=float, default=0.01)
     p.add_argument('--patience', type=int, default=3)
     p.add_argument('--xgb-trees', type=int, default=1000)
     p.add_argument('--max-train-rows', type=int, default=None, help='random sample of training rows (transformer)')
@@ -128,11 +133,16 @@ def main():
     if args.quick:
         val_ds = WindowDataset(X_all, val_ds.end[::20].cpu(), val_ds.y[::20].cpu(), window_bars)
 
+    # each architecture gets its own checkpoint folder, so configs can be compared in one --out (labels/xgb shared)
+    tag = (f'w{window_bars}_d{args.d_model}_l{args.layers}_h{args.heads}_ff{args.d_ff or 2 * args.d_model}'
+           f'_do{args.dropout}_lr{args.lr}_wd{args.weight_decay}_bs{args.batch_size}')
     torch.manual_seed(0)
-    model = BarTransformer(X_all.shape[1], len(lab.classes), window_bars, d_model=args.d_model, n_layers=args.layers)
-    log(f'transformer: {sum(p.numel() for p in model.parameters()):,} parameters, {len(train_ds):,} train windows')
-    model = fit_transformer(model, train_ds, val_ds, out / 'transformer', epochs=args.epochs,
-                            batch_size=args.batch_size, lr=args.lr, patience=args.patience, log=log)
+    model = BarTransformer(X_all.shape[1], len(lab.classes), window_bars, d_model=args.d_model, n_heads=args.heads,
+                           n_layers=args.layers, d_ff=args.d_ff, dropout=args.dropout)
+    log(f'transformer {tag}: {sum(p.numel() for p in model.parameters()):,} parameters, {len(train_ds):,} train windows')
+    model = fit_transformer(model, train_ds, val_ds, out / f'transformer_{tag}', epochs=args.epochs,
+                            batch_size=args.batch_size, lr=args.lr, weight_decay=args.weight_decay,
+                            patience=args.patience, log=log)
     proba['transformer'] = {p: predict_transformer(model, windows[p]) for p in ('val', 'test')}
 
     # --- Evaluation (test year once, models as selected on validation) ------------------------------------
@@ -144,14 +154,14 @@ def main():
         table = [evaluate(n, part, p, lab.classes, scorers) for n, p in baselines(part, train_labels, lab.classes).items()]
         table += [evaluate(n, part, proba[n][period], lab.classes, scorers) for n in proba]
         table = pd.DataFrame(table)
-        table.to_csv(out / f'results_{period}.csv')
+        table.to_csv(out / f'results_{tag}_t{args.threshold}_{period}.csv')
         log(f'results {period}:\n{table.round(4).to_string()}')
         for n in proba:
             pnl, _ = barrier_pnl(part, proba[n][period], lab.classes, args.threshold, lab.horizon_bars(ds))
             ax.plot(pnl.cumsum(), label=f'{n} {period}')
     ax.set_ylabel('cumulative logreturn (barrier trades, no costs)')
     ax.legend()
-    fig.savefig(out / 'pnl.png', dpi=120, bbox_inches='tight')
+    fig.savefig(out / f'pnl_{tag}_t{args.threshold}.png', dpi=120, bbox_inches='tight')
     log(f'done, outputs in {out}')
 
 

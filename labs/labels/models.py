@@ -18,8 +18,9 @@ def make_xgb(n_estimators=1000, device='cpu', **overrides):
 class BarTransformer(nn.Module):
     """[batch, window, n_features] -> [batch, n_classes] logits, read from the last (current) bar."""
 
-    def __init__(self, n_features, n_classes, window, d_model=64, n_heads=4, n_layers=2, d_ff=128, dropout=0.1):
+    def __init__(self, n_features, n_classes, window, d_model=64, n_heads=4, n_layers=2, d_ff=None, dropout=0.1):
         super().__init__()
+        d_ff = d_ff or 2 * d_model
         self.inp = nn.Linear(n_features, d_model)
         self.pos = nn.Parameter(torch.randn(1, window, d_model) * 0.02)
         layer = nn.TransformerEncoderLayer(d_model, n_heads, d_ff, dropout, batch_first=True, norm_first=True)
