@@ -51,7 +51,7 @@ def parse_args():
     p.add_argument('--dropout', type=float, default=0.1)
     p.add_argument('--weight-decay', type=float, default=0.01)
     p.add_argument('--patience', type=int, default=3)
-    p.add_argument('--xgb-trees', type=int, default=1000)
+    p.add_argument('--xgb-trees', type=int, default=2000)
     p.add_argument('--max-train-rows', type=int, default=None, help='random sample of training rows (transformer)')
     p.add_argument('--quick', action='store_true', help='2 assets, 1909-1912, tiny models: a CPU smoke test')
     return p.parse_args()
