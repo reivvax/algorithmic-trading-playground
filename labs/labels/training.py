@@ -97,9 +97,10 @@ def fit_transformer(model, train, val, run_dir, epochs=20, batch_size=1024, lr=3
         opt.load_state_dict(ckpt['opt'])
         scaler.load_state_dict(ckpt['scaler'])
         state = ckpt['state']
-        torch.set_rng_state(ckpt['rng'])
+        # map_location moved every tensor to `device`; RNG states must be CPU ByteTensors
+        torch.set_rng_state(ckpt['rng'].cpu())
         if ckpt['cuda_rng'] is not None and torch.cuda.is_available():
-            torch.cuda.set_rng_state_all(ckpt['cuda_rng'])
+            torch.cuda.set_rng_state_all([s.cpu() for s in ckpt['cuda_rng']])
         log(f"resumed from {last}: epoch {state['epoch']}, step {state['step']}")
 
     n_batches = math.ceil(len(train) / batch_size)
