@@ -47,6 +47,12 @@ def main():
     pd.set_option('display.width', 250)
     for period in ('val', 'test'):
         part = rows[rows['period'] == period]
+        # models with longer windows skip more warm-up rows: score everything on the rows all models predicted
+        common = part.index
+        for p in preds.values():
+            common = common[common.isin(p.index)]
+        print(f'{period}: scoring {len(common):,} of {len(part):,} rows (present in every model)')
+        part = part.loc[common]
         candidates = baselines(part, train_labels, lab.classes)
         candidates |= {name: p.loc[part.index, lab.classes].to_numpy() for name, p in preds.items()}
         tables = {}
