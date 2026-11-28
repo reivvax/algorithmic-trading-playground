@@ -1,12 +1,14 @@
-"""Triple-barrier labels, XGBoost vs transformer: the whole pipeline in one go.
+"""Triple-barrier labels, XGBoost vs transformer: training. Scoring is in evaluate_triple_barrier.py.
 
-    uv run python run_triple_barrier.py --out runs/tb_5min            # full run (remote, GPU)
-    uv run python run_triple_barrier.py --out runs/quick --quick      # small CPU check, same as the notebook
+    uv run python train_triple_barrier.py --out runs/tb_5min            # full run (remote, GPU)
+    uv run python train_triple_barrier.py --out runs/quick --quick      # small CPU check, same as the notebook
 
 Every expensive stage is cached in --out, so re-running after a kill skips finished work:
 labeling_params.json + fit_diagnostics.csv, labels.pkl, xgb.json, transformer_<config>/last.pt (resumed) and best.pt.
-Outputs: results_<config>_t<threshold>_{val,test}.csv, pnl_<config>_t<threshold>.png, log.txt.
 Different transformer configs can share one --out: labels and the XGBoost model are reused.
+
+For evaluation it writes: dataset.json (rule, horizon), rows.pkl (period, label, trade_return of every row) and
+predictions/<model>.pkl (class probabilities on the val and test rows; one file for xgb, one per transformer config).
 """
 
 import argparse
@@ -17,16 +19,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # labs/: data_loader, metrics
 
-import matplotlib  # noqa: E402
-
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import torch  # noqa: E402
 
 from data_loader import ASSETS, DATA_DIR, load_all  # noqa: E402
-from evaluation import baselines, barrier_pnl, evaluate  # noqa: E402
 from features import PERIODS, build_dataset  # noqa: E402
 from labeling import TripleBarrier, to_class_index  # noqa: E402
 from models import BarTransformer, WindowDataset, scale_features  # noqa: E402
@@ -39,7 +36,6 @@ def parse_args():
     p.add_argument('--rule', default='5min')
     p.add_argument('--horizon', default='4h')
     p.add_argument('--window', default='5h', help='transformer history, converted to bars')
-    p.add_argument('--threshold', type=float, default=0.0, help='min P(up) - P(down) to take a position')
     p.add_argument('--data-dir', type=Path, default=DATA_DIR)
     p.add_argument('--epochs', type=int, default=20)
     p.add_argument('--batch-size', type=int, default=1024)
@@ -105,6 +101,8 @@ def main():
         labels.to_pickle(labels_path)
         log(f'labels ({time.time() - t0:.0f}s)')
     rows = ds.rows.join(labels)
+    rows[['period', 'label', 'trade_return']].to_pickle(out / 'rows.pkl')
+    (out / 'dataset.json').write_text(json.dumps({'rule': args.rule, 'horizon': args.horizon}))
     log('class shares:\n' + rows.groupby('period')['label'].value_counts(normalize=True).unstack().round(3).to_string())
 
     y = to_class_index(rows['label'], lab.classes)
@@ -112,20 +110,25 @@ def main():
     t = rows.index.get_level_values('timestamp')
     val_grid = parts['val'] & (t == t.floor('15min'))  # early stopping on a 15-minute grid, to keep it fast
     X_tab = ds.features_at(rows)
-    proba = {}
+    eval_mask = parts['val'] | parts['test']  # predictions are saved for these rows
+    eval_rows = rows.index[eval_mask]
+    (out / 'predictions').mkdir(exist_ok=True)
+
+    def save_predictions(name, proba):
+        pd.DataFrame(proba, index=eval_rows, columns=lab.classes).to_pickle(out / 'predictions' / f'{name}.pkl')
 
     # --- XGBoost --------------------------------------------------------------------------------------------
     t0 = time.time()
     xgb = fit_xgb(X_tab[parts['train']], y[parts['train']], X_tab[val_grid], y[val_grid],
                   path=out / 'xgb.json', n_estimators=args.xgb_trees)
-    proba['xgb'] = {p: xgb.predict_proba(X_tab[parts[p]]) for p in ('val', 'test')}
+    save_predictions('xgb', xgb.predict_proba(X_tab[eval_mask]))
     log(f'xgb: best iteration {xgb.best_iteration} ({time.time() - t0:.0f}s)')
 
     # --- Transformer ----------------------------------------------------------------------------------------
     X_all = torch.from_numpy(scale_features(ds.stacked_features(), X_tab[parts['train']])).to(device)
     del X_tab
     end = ds.global_pos(rows)
-    windows = {p: WindowDataset(X_all, end[parts[p]], y[parts[p]], window_bars) for p in ('train', 'val', 'test')}
+    windows = {p: WindowDataset(X_all, end[parts[p]], y[parts[p]], window_bars) for p in ('train', 'val')}
     train_ds, val_ds = windows['train'], windows['val']
     if args.max_train_rows and args.max_train_rows < len(train_ds):
         sample = np.sort(np.random.default_rng(0).choice(len(train_ds), args.max_train_rows, replace=False))
@@ -143,26 +146,9 @@ def main():
     model = fit_transformer(model, train_ds, val_ds, out / f'transformer_{tag}', epochs=args.epochs,
                             batch_size=args.batch_size, lr=args.lr, weight_decay=args.weight_decay,
                             patience=args.patience, log=log)
-    proba['transformer'] = {p: predict_transformer(model, windows[p]) for p in ('val', 'test')}
-
-    # --- Evaluation (test year once, models as selected on validation) ------------------------------------
-    scorers = lab.scorers(ds, params, threshold=args.threshold)
-    train_labels = rows.loc[parts['train'], 'label']
-    fig, ax = plt.subplots(figsize=(12, 4))
-    for period in ('val', 'test'):
-        part = rows[parts[period]]
-        table = [evaluate(n, part, p, lab.classes, scorers) for n, p in baselines(part, train_labels, lab.classes).items()]
-        table += [evaluate(n, part, proba[n][period], lab.classes, scorers) for n in proba]
-        table = pd.DataFrame(table)
-        table.to_csv(out / f'results_{tag}_t{args.threshold}_{period}.csv')
-        log(f'results {period}:\n{table.round(4).to_string()}')
-        for n in proba:
-            pnl, _ = barrier_pnl(part, proba[n][period], lab.classes, args.threshold, lab.horizon_bars(ds))
-            ax.plot(pnl.cumsum(), label=f'{n} {period}')
-    ax.set_ylabel('cumulative logreturn (barrier trades, no costs)')
-    ax.legend()
-    fig.savefig(out / f'pnl_{tag}_t{args.threshold}.png', dpi=120, bbox_inches='tight')
-    log(f'done, outputs in {out}')
+    eval_ds = WindowDataset(X_all, end[eval_mask], y[eval_mask], window_bars)
+    save_predictions(f'transformer_{tag}', predict_transformer(model, eval_ds))
+    log(f'predictions saved in {out / "predictions"}')
 
 
 if __name__ == '__main__':

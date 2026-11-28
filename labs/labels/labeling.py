@@ -3,7 +3,7 @@
     name, classes (ordered array of label values), horizon (how far the label looks ahead)
     fit(ds, train_rows)       -> params (dict, learned on training rows only), diagnostics (DataFrame or None)
     label(ds, rows, params)   -> DataFrame aligned to rows: 'label' + extra columns its scorers need
-    scorers(ds, params, ...)  -> list of scorer functions for evaluation.evaluate()
+    scorers(rule, params, ...) -> list of scorer functions for evaluation.evaluate() (rule = bar size)
 
 Training code only sees class indices 0 … K-1, so a new labeling is a new class here and nothing else.
 """
@@ -84,14 +84,14 @@ class TripleBarrier:
         self.horizon = pd.Timedelta(horizon)
         self.x_grid = x_grid
 
-    def horizon_bars(self, ds):
-        return int(self.horizon / ds.bar_len)
+    def horizon_bars(self, rule):
+        return int(self.horizon / pd.Timedelta(rule))
 
     def label(self, ds, rows, params):
         parts = []
         for a, part in rows.groupby(level='asset', sort=False):
             minute = ds.minute[a] if ds.rule != '1min' else None
-            labels, ret = triple_barrier(ds.bars[a], part['pos'].to_numpy(), params['x'], self.horizon_bars(ds),
+            labels, ret = triple_barrier(ds.bars[a], part['pos'].to_numpy(), params['x'], self.horizon_bars(ds.rule),
                                          minute, ds.bar_len)
             parts.append(pd.DataFrame({'label': labels, 'trade_return': ret}, index=part.index))
         return pd.concat(parts).reindex(rows.index)
@@ -106,8 +106,8 @@ class TripleBarrier:
         table['imbalance'] = (table - 1 / 3).abs().max(axis=1)
         return {'x': float(table['imbalance'].idxmin())}, table
 
-    def scorers(self, ds, params, threshold=0.0):
-        return [barrier_pnl_scorer(threshold, self.horizon_bars(ds))]
+    def scorers(self, rule, params, threshold=0.0):
+        return [barrier_pnl_scorer(threshold, self.horizon_bars(rule))]
 
 
 def to_class_index(labels, classes):

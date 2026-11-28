@@ -4,6 +4,7 @@ __pycache__/
 
 resources/
 docs/
+scratch/
 
 # training outputs: commit only results (csv / png / txt); skip labels, models, checkpoints
 **/runs/**
