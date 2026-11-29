@@ -95,9 +95,8 @@ def main():
     X_tab = ds.features_at(rows)
     eval_mask = parts['val'] | parts['test']  # predictions are saved for these rows
     eval_rows = rows.index[eval_mask]
-    (out / 'predictions').mkdir(exist_ok=True)
-
     def save_predictions(name, proba):
+        (out / 'predictions').mkdir(parents=True, exist_ok=True)  # created here: the run can last hours
         pd.DataFrame(proba, index=eval_rows, columns=lab.classes).to_pickle(out / 'predictions' / f'{name}.pkl')
 
     # --- XGBoost --------------------------------------------------------------------------------------------

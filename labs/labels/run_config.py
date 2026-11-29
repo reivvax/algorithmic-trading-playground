@@ -14,7 +14,7 @@ DEFAULT_CONFIG = Path(__file__).with_name('config.json')
 
 def load_run(config_path, run):
     """defaults | runs[run]; unknown keys are an error (catches typos). Paths resolved relative to the config."""
-    config_path = Path(config_path)
+    config_path = Path(config_path).resolve()  # absolute paths: independent of the working directory
     config = json.loads(config_path.read_text())
     if run not in config['runs']:
         raise SystemExit(f"run {run!r} not in {config_path}; available: {', '.join(config['runs'])}")
