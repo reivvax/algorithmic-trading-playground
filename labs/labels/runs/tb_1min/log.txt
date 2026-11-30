@@ -1,0 +1,32 @@
+2026-11-28 19:04:53  run long-1min: {'run': 'long-1min', 'out': PosixPath('runs/tb_1min'), 'rule': '1min', 'horizon': '4h', 'window': '24h', 'assets': 'abcde', 'years': None, 'train_start': '1906', 'data_dir': PosixPath('/home/students/inf/g/gb448189/algorithmic-trading-playground/labs/train'), 'x_grid': [0.001, 0.025, 0.0005], 'xgb_trees': 2000, 'd_model': 64, 'layers': 2, 'heads': 4, 'd_ff': None, 'dropout': 0.1, 'weight_decay': 0.01, 'lr': 0.0003, 'batch_size': 512, 'epochs': 20, 'patience': 5, 'max_train_rows': None, 'val_every': 1} | device cuda | window 1440 bars
+2026-11-28 19:05:10  dataset: 26 features, {'test': 2634000, 'val': 2619140, 'train': 843480} (17s)
+2026-11-28 19:05:33  fit labeling: {'x': 0.012} (23s)
+2026-11-28 19:05:38  labels (5s)
+2026-11-28 19:05:40  class shares:
+label      -1      0      1
+period                     
+test    0.226  0.510  0.263
+train   0.320  0.328  0.352
+val     0.171  0.638  0.191
+2026-11-28 19:06:29  xgb: best iteration 1063 (48s)
+2026-11-28 19:06:32  transformer w1440_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs512: 161,155 parameters, 843,480 train windows
+2026-11-28 19:27:48  epoch 0 train_loss 0.9920 val_loss 0.9624 val_acc 0.5683 seconds 1273.4000
+2026-11-28 19:49:02  epoch 1 train_loss 0.9532 val_loss 0.9003 val_acc 0.5972 seconds 1274.1000
+2026-11-28 20:10:16  epoch 2 train_loss 0.9375 val_loss 0.9350 val_acc 0.5793 seconds 1273.9000
+2026-11-28 20:31:29  epoch 3 train_loss 0.9245 val_loss 0.9322 val_acc 0.5754 seconds 1273.1000
+2026-11-28 20:52:42  epoch 4 train_loss 0.9131 val_loss 0.9373 val_acc 0.5672 seconds 1272.9000
+2026-11-28 21:13:54  epoch 5 train_loss 0.9021 val_loss 0.9629 val_acc 0.5560 seconds 1272.7000
+2026-11-28 21:35:08  epoch 6 train_loss 0.8921 val_loss 0.9679 val_acc 0.5526 seconds 1273.2000
+2026-11-29 14:43:11  run long-1min: {'run': 'long-1min', 'out': PosixPath('runs/tb_1min'), 'rule': '1min', 'horizon': '4h', 'window': '24h', 'assets': 'abcde', 'years': None, 'train_start': '1906', 'data_dir': PosixPath('/home/students/inf/g/gb448189/algorithmic-trading-playground/labs/train'), 'x_grid': [0.001, 0.025, 0.0005], 'xgb_trees': 2000, 'd_model': 64, 'layers': 2, 'heads': 4, 'd_ff': None, 'dropout': 0.1, 'weight_decay': 0.01, 'lr': 0.0003, 'batch_size': 512, 'epochs': 20, 'patience': 5, 'max_train_rows': None, 'val_every': 1} | device cuda | window 1440 bars
+2026-11-29 14:44:43  run long-1min: {'run': 'long-1min', 'out': PosixPath('/home/students/inf/g/gb448189/algorithmic-trading-playground/labs/labels/runs/tb_1min'), 'rule': '1min', 'horizon': '4h', 'window': '24h', 'assets': 'abcde', 'years': None, 'train_start': '1906', 'data_dir': PosixPath('/home/students/inf/g/gb448189/algorithmic-trading-playground/labs/train'), 'x_grid': [0.001, 0.025, 0.0005], 'xgb_trees': 2000, 'd_model': 64, 'layers': 2, 'heads': 4, 'd_ff': None, 'dropout': 0.1, 'weight_decay': 0.01, 'lr': 0.0003, 'batch_size': 512, 'epochs': 20, 'patience': 5, 'max_train_rows': None, 'val_every': 1} | device cuda | window 1440 bars
+2026-11-29 14:44:59  dataset: 26 features, {'test': 2634000, 'val': 2619140, 'train': 843480} (16s)
+2026-11-29 14:45:00  class shares:
+label      -1      0      1
+period                     
+test    0.226  0.510  0.263
+train   0.320  0.328  0.352
+val     0.171  0.638  0.191
+2026-11-29 14:45:06  xgb: best iteration 1063 (4s)
+2026-11-29 14:45:09  transformer w1440_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs512: 161,155 parameters, 843,480 train windows
+2026-11-29 14:45:10  resumed from /home/students/inf/g/gb448189/algorithmic-trading-playground/labs/labels/runs/tb_1min/transformer_w1440_d64_l2_h4_ff128_do0.1_lr0.0003_wd0.01_bs512/last.pt: epoch 7, step 0
+2026-11-29 15:05:14  predictions saved in /home/students/inf/g/gb448189/algorithmic-trading-playground/labs/labels/runs/tb_1min/predictions
